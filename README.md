@@ -14,9 +14,7 @@ Flag somatic variant calls that are library-preparation artifacts.
 Install with mamba, conda, or run directly with pixi:
 
 ```bash
-pixi exec \
-    -c conda-forge -c bioconda \
-    chaff --help
+pixi exec -c conda-forge -c bioconda chaff --help
 ```
 
 ## Quick Start
