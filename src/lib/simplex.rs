@@ -1043,6 +1043,7 @@ impl<'a> Scanner<'a> {
             || flags.is_secondary()
             || flags.is_supplementary()
             || flags.is_duplicate()
+            || flags.is_qc_fail()
             || (self.options.paired_reads_only
                 && (!flags.is_segmented() || flags.is_mate_unmapped()))
         {
@@ -1763,9 +1764,9 @@ mod tests {
         assert_eq!(profile(&reads), None);
     }
 
-    /// Secondary, supplementary, duplicate, and poorly mapped consensus are
-    /// left out, and a BAM that opens with more poorly mapped consensus than
-    /// the probe reads is still profiled.
+    /// Secondary, supplementary, duplicate, QC-failed, and poorly mapped
+    /// consensus are left out, and a BAM that opens with more poorly mapped
+    /// consensus than the probe reads is still profiled.
     #[test]
     fn test_only_primary_well_mapped_consensus_counts() {
         let full = &reference()[..40];
@@ -1775,7 +1776,7 @@ mod tests {
             reads.add_frag(tagged(Frag::at(1).bases(full).mapq(5), tags(full, None)));
         }
         let mut scratch = SamBuilder::new().read_length(40);
-        for bits in [0x100, 0x400, 0x800, 0] {
+        for bits in [0x100, 0x200, 0x400, 0x800, 0] {
             let record = scratch
                 .add_frag(tagged(Frag::at(2).bases(full), tags(full, None)))
                 .remove(0);
