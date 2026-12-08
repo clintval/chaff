@@ -137,16 +137,17 @@ impl Default for PileupOptions {
 
 impl PileupOptions {
     /// A builder that piles up only the records these options accept: mapped,
-    /// primary, not duplicates, at or above the mapping quality floor, and
-    /// paired with a mapped mate when only pairs are kept. QC-failed records
-    /// are kept, as fgbio keeps them, and a record without a mapping quality
-    /// (255) passes the floor, as in htsjdk.
+    /// primary, not duplicates, not QC-failed, at or above the mapping quality
+    /// floor, and paired with a mapped mate when only pairs are kept. A record
+    /// without a mapping quality (255) passes the floor, as in htsjdk.
     pub fn configure<'f, S: RecordSource>(
         &self,
         builder: StreamingPileupBuilder<'f, S>,
     ) -> StreamingPileupBuilder<'f, S> {
         let builder = builder
-            .exclude_flags(Flags::SECONDARY | Flags::DUPLICATE | Flags::SUPPLEMENTARY)
+            .exclude_flags(
+                Flags::SECONDARY | Flags::DUPLICATE | Flags::SUPPLEMENTARY | Flags::QC_FAIL,
+            )
             .min_mapping_quality(self.min_mapping_quality)
             .min_base_quality(self.min_base_quality);
         if !self.paired_reads_only {
@@ -897,8 +898,8 @@ mod tests {
         assert_eq!(molecules[0].left, Some(20));
     }
 
-    /// Secondary, duplicate, supplementary, and unmapped reads are left out,
-    /// QC-failed reads are kept, as fgbio keeps them.
+    /// Secondary, duplicate, supplementary, QC-failed, and unmapped reads are
+    /// left out.
     #[test]
     fn test_reads_are_left_out_by_their_flags() {
         for (flag, kept) in [
@@ -906,7 +907,8 @@ mod tests {
             (0x400, false),
             (0x800, false),
             (0x4, false),
-            (0x200, true),
+            (0x200, false),
+            (0, true),
         ] {
             let mut built = SamBuilder::new().read_length(50);
             let frag = built.add_frag(Frag::at(101));

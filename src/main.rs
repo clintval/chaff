@@ -220,7 +220,8 @@ struct Cli {
 
     /// Use only paired reads or consensus whose mate is also mapped.
     ///
-    /// Duplicate, secondary, and supplementary records are always left out.
+    /// Duplicate, secondary, supplementary, and QC-failed records are always
+    /// left out.
     #[arg(short = 'p', long, verbatim_doc_comment)]
     paired_reads_only: bool,
 
