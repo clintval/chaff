@@ -162,8 +162,9 @@ pub fn learn_artifact_fraction(log_likelihood_ratios: &[f64], prior: BetaPrior) 
     }
 }
 
-/// The decay scales, in bases, a scale is learned between.
-pub const SCALE_RANGE: (f64, f64) = (1.0, 1000.0);
+/// The decay scales, in bases, a scale is learned between: down to a tenth of
+/// a base, where a decay weighs only a template's terminal base.
+pub const SCALE_RANGE: (f64, f64) = (0.1, 1000.0);
 
 /// No pseudo-calls at all, so a fraction learned under it is the maximum
 /// likelihood fraction.

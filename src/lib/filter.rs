@@ -2211,6 +2211,34 @@ mod tests {
         }
     }
 
+    /// Artifacts only ever on a duplex consensus template's terminal base,
+    /// one molecule each, teach end repair fill-in a scale under a base, so
+    /// the next base in carries almost none of their weight.
+    #[test]
+    fn test_a_terminal_base_artifact_learns_a_scale_under_a_base() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut vcf = VcfBuilder::new(&["tumor"]);
+        let mut table = MoleculeTable::new();
+        for call in 0..40 {
+            let pos = 1002 + 8 * call;
+            vcf.add(Variant::new(pos, &["C", "T"], vec![gt("tumor", "0/1")]));
+            let mut molecules: Vec<Molecule> = (0..200)
+                .map(|d| Molecule::new(b'C', 40, d, 199 - d))
+                .collect();
+            molecules.push(Molecule::new(b'T', 40, 0, 199));
+            table.insert("chr1", pos, molecules);
+        }
+        let input = vcf.write(&dir.path().join("in.vcf"));
+        let output = dir.path().join("out.vcf");
+        let options = FilterOptions {
+            filters: vec![FilterKind::EndRepairFillIn],
+            ..FilterOptions::default()
+        };
+        let rows = filter_vcf(&input, &output, &mut table, None, &options).unwrap();
+        let scale = rows[0].distance.unwrap();
+        assert!(scale < 1.0, "{scale}");
+    }
+
     /// Each stratum's expected mutations and expected artifacts are the sums of
     /// its calls' posteriors and their complements, a call without a
     /// posterior counting as a mutation, so together they count its calls,

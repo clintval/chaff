@@ -152,6 +152,7 @@ Each filter models one library-preparation step that leaves an artifact near a k
 Fill-in length varies between fragments, so the evidence for copied damage and end repair fill-in falls off with distance from the end.
 Both filters model this as an exponential *decay* whose *scale*, the mean fill-in length, is learned per sample.
 Each call counts as at most 10 alternate molecules while the scale is learned, so a few deep calls cannot outweigh many artifacts of one or two molecules.
+The scale can be as short as 0.1 bp, which scores only a template's terminal base.
 A-tailing changes only the last base of a 3′ end and is scored within a 2 bp window.
 
 The filters score SNVs with a heterozygous or missing genotype (many somatic callers leave it missing), and every SNV in a [pooled run](#pooled-samples).
