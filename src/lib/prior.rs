@@ -26,7 +26,11 @@
 //! The `chaff` model learns each decay filter's scale `s` with its fraction.
 //! The maximum likelihood scale maximizes the filter's marginal likelihood over
 //! `(pi, s)`, a profile over `s` with the maximum likelihood `pi` solved
-//! exactly at each. The fraction's prior stays out of the scale's fit: it
+//! exactly at each. In that fit a call of many alternate molecules counts as
+//! [`crate::read_end::SCALE_FIT_MOLECULES`] of them at their mean ratio, since
+//! a ratio grows with its molecules and a few deep real calls slightly nearer
+//! the ends than their reference molecules would otherwise set the scale. The
+//! fraction's prior stays out of the scale's fit: it
 //! favors `pi` near one half, which a scale so long that every ratio is near
 //! zero would allow, so a library without the artifact would learn a flat decay
 //! and a fraction near the prior's. The scale is then shrunk toward the

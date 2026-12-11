@@ -874,7 +874,7 @@ fn score_decays(calls: &mut [Vec<Annotation>], options: &FilterOptions) -> Scale
             let weights = weights(scale);
             held.iter()
                 .filter_map(|(d, stratum)| {
-                    d.log_likelihood_ratio(scale, weights.get(stratum).copied())
+                    d.scale_fit_log_likelihood_ratio(scale, weights.get(stratum).copied())
                 })
                 .collect()
         };
