@@ -133,8 +133,10 @@
 //! Each decay filter's scale is one per filter, shared by its strata, and
 //! learned unless fixed. The maximum likelihood scale `s_mle` maximizes the
 //! filter's marginal likelihood `sum ln(1 - π + π exp(l_i(s)))`, with `π`
-//! solved exactly at each `s`, over a log grid of 1 to 1,000 bases refined by
-//! golden-section search. It is then shrunk toward the filter's default `s_0`,
+//! solved exactly at each `s`, over a log grid of 0.1 to 1,000 bases refined
+//! by golden-section search. In that fit a call of more than ten alternate
+//! molecules counts as ten at their mean ratio, so a few deep calls can't set
+//! the scale. It is then shrunk toward the filter's default `s_0`,
 //! 30 bases for copied damage and 15 for end repair fill-in, or 5 when most
 //! of its calls are a duplex consensus, whose ends carry changes both strands
 //! agree on within a few bases, as

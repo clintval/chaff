@@ -138,6 +138,10 @@ impl ReferencePool {
 /// ten pseudo-calls.
 pub const REFERENCE_PSEUDO_MOLECULES: f64 = 10.0;
 
+/// The most alternate molecules a call counts as in a decay's scale fit: ten,
+/// as many as the other pseudo-counts.
+pub const SCALE_FIT_MOLECULES: f64 = 10.0;
+
 /// `ln U`, the mean decay weight `exp(-d / scale)` of a site spread evenly
 /// along its molecules' templates, from their spans and counts: a span of `S`
 /// distances gives `(1 - exp(-S / scale)) / (S (1 - exp(-1 / scale)))`, about
@@ -279,6 +283,22 @@ impl Distances {
             scale,
             ln_pool_weight,
         )
+    }
+
+    /// The [`Self::log_likelihood_ratio`] as a decay's scale fit weighs it, a
+    /// call of more than [`SCALE_FIT_MOLECULES`] alternate molecules counting
+    /// as that many at their mean. A ratio grows with its molecules, so a few
+    /// deep real calls whose alternate molecules sit slightly nearer the ends
+    /// than their reference molecules, as mapping bias can leave them, would
+    /// otherwise outweigh many artifacts of a molecule or two.
+    pub fn scale_fit_log_likelihood_ratio(
+        &self,
+        scale: f64,
+        ln_pool_weight: Option<f64>,
+    ) -> Option<f64> {
+        let alternates = self.alternate.len() as f64;
+        let weight = (SCALE_FIT_MOLECULES / alternates).min(1.0);
+        Some(self.log_likelihood_ratio(scale, ln_pool_weight)? * weight)
     }
 
     /// The score at `scale`, shrunk toward a pool's mean weight: its ratio,
@@ -969,6 +989,28 @@ mod tests {
         let bounded = ratio(&refs, &[2000, 2000], 0);
         assert!(bounded > 6.0 && bounded < 8.0, "{bounded}");
         assert!(ratio(&refs, &[2000, 2000], 5000) < 0.0);
+    }
+
+    /// A call of up to ten alternate molecules keeps its whole ratio in the
+    /// scale fit, and one of more counts as ten at their mean.
+    #[test]
+    fn test_the_scale_fit_counts_a_call_as_at_most_ten_alternate_molecules() {
+        let distances = |alternates: usize| Distances {
+            reference: (0..100).collect(),
+            alternate: vec![(0, 40); alternates],
+            ..Distances::default()
+        };
+        for alternates in [1, 10] {
+            let d = distances(alternates);
+            let full = d.log_likelihood_ratio(2.0, None).unwrap();
+            let fit = d.scale_fit_log_likelihood_ratio(2.0, None).unwrap();
+            assert_eq!(fit, full, "{alternates}");
+        }
+        let d = distances(11);
+        let full = d.log_likelihood_ratio(2.0, None).unwrap();
+        let fit = d.scale_fit_log_likelihood_ratio(2.0, None).unwrap();
+        assert!((fit - full * 10.0 / 11.0).abs() < 1e-12, "{fit} {full}");
+        assert_eq!(distances(0).scale_fit_log_likelihood_ratio(2.0, None), None);
     }
 
     #[test]

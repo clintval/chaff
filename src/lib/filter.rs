@@ -874,7 +874,7 @@ fn score_decays(calls: &mut [Vec<Annotation>], options: &FilterOptions) -> Scale
             let weights = weights(scale);
             held.iter()
                 .filter_map(|(d, stratum)| {
-                    d.log_likelihood_ratio(scale, weights.get(stratum).copied())
+                    d.scale_fit_log_likelihood_ratio(scale, weights.get(stratum).copied())
                 })
                 .collect()
         };
@@ -2159,6 +2159,85 @@ mod tests {
             let scale = rows[0].distance.unwrap();
             assert!((scale - default).abs() < 0.1, "{origin:?}: {scale}");
         }
+    }
+
+    /// Three deep real calls, whose alternate molecules sit a few bases nearer
+    /// the ends of a duplex consensus than their reference molecules do, as
+    /// mapping bias can leave them, don't outweigh forty single-molecule
+    /// artifacts on a template's terminal base: end repair fill-in learns a
+    /// scale near that base, and flags the artifacts but not the deep calls.
+    #[test]
+    fn test_deep_calls_do_not_stretch_a_terminal_base_decay() {
+        let dir = tempfile::tempdir().unwrap();
+        let templates = |base, length: usize, copies: usize| -> Vec<Molecule> {
+            (0..length)
+                .flat_map(|d| (0..copies).map(move |_| Molecule::new(base, 40, d, length - 1 - d)))
+                .collect()
+        };
+        let sites: Vec<usize> = (0..43).map(|call| 1002 + 8 * call).collect();
+        let (deep, terminal) = sites.split_at(3);
+        let mut vcf = VcfBuilder::new(&["tumor"]);
+        let mut table = MoleculeTable::new();
+        for &pos in deep {
+            vcf.add(Variant::new(pos, &["C", "T"], vec![gt("tumor", "0/1")]));
+            let mut molecules = templates(b'C', 200, 25);
+            molecules.extend(templates(b'T', 170, 25));
+            table.insert("chr1", pos, molecules);
+        }
+        for &pos in terminal {
+            vcf.add(Variant::new(pos, &["C", "T"], vec![gt("tumor", "0/1")]));
+            let mut molecules = templates(b'C', 200, 1);
+            molecules.push(Molecule::new(b'T', 40, 0, 199));
+            table.insert("chr1", pos, molecules);
+        }
+        let input = vcf.write(&dir.path().join("in.vcf"));
+        let output = dir.path().join("out.vcf");
+        let options = FilterOptions {
+            filters: vec![FilterKind::EndRepairFillIn],
+            ..FilterOptions::default()
+        };
+        let rows = filter_vcf(&input, &output, &mut table, None, &options).unwrap();
+        let scale = rows[0].distance.unwrap();
+        assert!(scale < 2.0, "{scale}");
+        let (_, records) = read_records(&output);
+        for record in &records {
+            let pos = record.variant_start().map(usize::from).unwrap();
+            let posterior = float(record, EndRepairFillIn::INFO).unwrap();
+            if deep.contains(&pos) {
+                assert!(posterior > 0.95, "{pos}: {posterior}");
+            } else {
+                assert!(posterior <= 0.05, "{pos}: {posterior}");
+            }
+        }
+    }
+
+    /// Artifacts only ever on a duplex consensus template's terminal base,
+    /// one molecule each, teach end repair fill-in a scale under half a base,
+    /// so the next base in carries under a seventh of the terminal base's
+    /// weight.
+    #[test]
+    fn test_a_terminal_base_artifact_learns_a_scale_under_a_base() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut vcf = VcfBuilder::new(&["tumor"]);
+        let mut table = MoleculeTable::new();
+        for call in 0..40 {
+            let pos = 1002 + 8 * call;
+            vcf.add(Variant::new(pos, &["C", "T"], vec![gt("tumor", "0/1")]));
+            let mut molecules: Vec<Molecule> = (0..200)
+                .map(|d| Molecule::new(b'C', 40, d, 199 - d))
+                .collect();
+            molecules.push(Molecule::new(b'T', 40, 0, 199));
+            table.insert("chr1", pos, molecules);
+        }
+        let input = vcf.write(&dir.path().join("in.vcf"));
+        let output = dir.path().join("out.vcf");
+        let options = FilterOptions {
+            filters: vec![FilterKind::EndRepairFillIn],
+            ..FilterOptions::default()
+        };
+        let rows = filter_vcf(&input, &output, &mut table, None, &options).unwrap();
+        let scale = rows[0].distance.unwrap();
+        assert!(scale < 0.5, "{scale}");
     }
 
     /// Each stratum's expected mutations and expected artifacts are the sums of

@@ -44,8 +44,8 @@ gzip -dc calls.chaff.vcf.gz | grep -v '^#' | cut -f 2,4,5,7,8 | column -t
 ```
 
 ```text
-100  C    A  CopiedDamageArtifact  CDAP=0.022;CDLR=1.577;CDAC=3,3;CDRC=72,240
-200  G    A  .                     CDAP=1;CDLR=-4.55;CDAC=6,20;CDRC=72,240
+100  C    A  CopiedDamageArtifact  CDAP=0.022;CDLR=1.587;CDAC=3,3;CDRC=69,240
+200  G    A  .                     CDAP=1;CDLR=-4.624;CDAC=5,20;CDRC=69,240
 300  AAA  A  .                     .
 400  A    T  .                     .
 500  C    G  .                     .
@@ -57,7 +57,7 @@ A low value means likely copied damage.
 
 A *molecule* is one DNA fragment, counted once no matter how many reads cover it.
 Copied damage treats the C>A call at position 100 as an oxidized G on the reverse strand.
-All 3 of its alternate molecules are within 23 bp of that strand's 5′ end (`CDAC=3,3`), compared with 72 of its 240 reference molecules (`CDRC=72,240`).
+All 3 of its alternate molecules are within 23 bp of that strand's 5′ end (`CDAC=3,3`), compared with 69 of its 240 reference molecules (`CDRC=69,240`).
 Its `CDAP` of 0.022 is below the 0.05 threshold, so it is filtered.
 
 ## Choosing Filters
@@ -151,6 +151,8 @@ Each filter models one library-preparation step that leaves an artifact near a k
 
 Fill-in length varies between fragments, so the evidence for copied damage and end repair fill-in falls off with distance from the end.
 Both filters model this as an exponential *decay* whose *scale*, the mean fill-in length, is learned per sample.
+Each call counts as at most 10 alternate molecules while the scale is learned, so a few deep calls cannot outweigh many artifacts of one or two molecules.
+The scale can be as short as 0.1 bp, which scores only a template's terminal base.
 A-tailing changes only the last base of a 3′ end and is scored within a 2 bp window.
 
 The filters score SNVs with a heterozygous or missing genotype (many somatic callers leave it missing), and every SNV in a [pooled run](#pooled-samples).
@@ -337,8 +339,8 @@ awk -F'\t' 'NR == 1 || $4 > 0' tumor.chaff.tsv | cut -f 2,3,6,8,18 | column -t
 
 ```text
 filter              stratum      artifact_fraction  distance  asymmetry_p_value
-copied-damage       C>T:non-CpG  0.44854            23.0591   0.589947
-copied-damage       G>T:CpG      0.537421           23.0591   0.0274487
+copied-damage       C>T:non-CpG  0.448675           22.846    0.72908
+copied-damage       G>T:CpG      0.537603           22.846    0.0242018
 a-tailing           C>A          0.19272            2.0       0.00246167
 a-tailing           C>T          0.189318           2.0       1.0
 a-tailing           T>A          0.189332           2.0       0.000231639
@@ -350,7 +352,7 @@ end-repair-fill-in  T>A          0.301492           12.1865   1.0
 
 Each stratum has one call and each filter learns from only 2 to 4 calls, so the fractions stay near the filter-wide value and say little here.
 The p-values are more informative: they are small for copied damage's G>T:CpG, A-tailing's C>A and T>A, and end repair fill-in's C>A.
-The learned scales, 23.1 bp from 2 copied damage calls and 12.2 bp from 4 end repair calls, fall between the defaults of 30 and 15 bp and the 3 bp within which the call at position 100 has all its alternate molecules.
+The learned scales, 22.8 bp from 2 copied damage calls and 12.2 bp from 4 end repair calls, fall between the defaults of 30 and 15 bp and the 3 bp within which the call at position 100 has all its alternate molecules.
 The counts behind each p-value are in its row:
 
 ```console
@@ -415,10 +417,10 @@ awk -F'\t' '$2 == "copied-damage" { print $3, $10; n += $10 } END { print "total
 
 ```text
 C>T:CpG      0.0
-C>T:non-CpG  0.999977
-G>T:CpG      0.0222778
+C>T:non-CpG  0.999981
+G>T:CpG      0.0217674
 G>T:non-CpG  0.0
-total        1.02225
+total        1.02175
 ```
 
 Of the 2 copied damage calls, the G>A at position 200 counts as real and the C>A at position 100 almost certainly does not.
