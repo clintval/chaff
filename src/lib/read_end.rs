@@ -991,6 +991,28 @@ mod tests {
         assert!(ratio(&refs, &[2000, 2000], 5000) < 0.0);
     }
 
+    /// A call of up to ten alternate molecules keeps its whole ratio in the
+    /// scale fit, and one of more counts as ten at their mean.
+    #[test]
+    fn test_the_scale_fit_counts_a_call_as_at_most_ten_alternate_molecules() {
+        let distances = |alternates: usize| Distances {
+            reference: (0..100).collect(),
+            alternate: vec![(0, 40); alternates],
+            ..Distances::default()
+        };
+        for alternates in [1, 10] {
+            let d = distances(alternates);
+            let full = d.log_likelihood_ratio(2.0, None).unwrap();
+            let fit = d.scale_fit_log_likelihood_ratio(2.0, None).unwrap();
+            assert_eq!(fit, full, "{alternates}");
+        }
+        let d = distances(11);
+        let full = d.log_likelihood_ratio(2.0, None).unwrap();
+        let fit = d.scale_fit_log_likelihood_ratio(2.0, None).unwrap();
+        assert!((fit - full * 10.0 / 11.0).abs() < 1e-12, "{fit} {full}");
+        assert_eq!(distances(0).scale_fit_log_likelihood_ratio(2.0, None), None);
+    }
+
     #[test]
     fn test_tilt_ratio_is_flat_when_alternates_match_the_references() {
         let refs = vec![5, 5, 5];

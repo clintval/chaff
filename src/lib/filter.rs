@@ -2212,8 +2212,9 @@ mod tests {
     }
 
     /// Artifacts only ever on a duplex consensus template's terminal base,
-    /// one molecule each, teach end repair fill-in a scale under a base, so
-    /// the next base in carries almost none of their weight.
+    /// one molecule each, teach end repair fill-in a scale under half a base,
+    /// so the next base in carries under a seventh of the terminal base's
+    /// weight.
     #[test]
     fn test_a_terminal_base_artifact_learns_a_scale_under_a_base() {
         let dir = tempfile::tempdir().unwrap();
@@ -2236,7 +2237,7 @@ mod tests {
         };
         let rows = filter_vcf(&input, &output, &mut table, None, &options).unwrap();
         let scale = rows[0].distance.unwrap();
-        assert!(scale < 1.0, "{scale}");
+        assert!(scale < 0.5, "{scale}");
     }
 
     /// Each stratum's expected mutations and expected artifacts are the sums of
